@@ -34,6 +34,7 @@ public:
     MHWRender::DrawAPI supportedDrawAPIs() const override;
 
     bool hasUIDrawables() const override { return false; }
+    bool isTransparent() const override { return true; }
 
     MUserData* prepareForDraw(const MDagPath& objPath,
                               const MDagPath& cameraPath,

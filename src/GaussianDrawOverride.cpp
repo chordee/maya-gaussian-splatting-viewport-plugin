@@ -5,6 +5,7 @@
 #include <maya/MDrawContext.h>
 #include <maya/MGlobal.h>
 #include <maya/MPoint.h>
+#include <maya/MStringArray.h>
 #include <algorithm>
 
 MHWRender::MPxDrawOverride* GaussianDrawOverride::creator(const MObject& obj) {
@@ -72,6 +73,12 @@ MUserData* GaussianDrawOverride::prepareForDraw(
 void GaussianDrawOverride::draw(const MHWRender::MDrawContext& ctx, const MUserData* data) {
     const GaussianUserData* gData = dynamic_cast<const GaussianUserData*>(data);
     if (!gData || !gData->renderer) return;
+
+    // Some transparency modes draw transparent objects twice, once per culled face side.
+    // Splats have no back faces, so drawing in both passes would blend them twice.
+    const MStringArray& semantics = ctx.getPassContext().passSemantics();
+    for (unsigned int i = 0; i < semantics.length(); ++i)
+        if (semantics[i] == MHWRender::MPassContext::kCullFrontSemantic) return;
 
     GLboolean blendEnabled = glIsEnabled(GL_BLEND);
     GLboolean depthEnabled = glIsEnabled(GL_DEPTH_TEST);
