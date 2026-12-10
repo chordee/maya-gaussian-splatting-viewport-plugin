@@ -78,9 +78,16 @@ Output is placed in `build/Release/`:
 ### Upgrading from v0.2.1 or earlier
 
 The node ID changed after v0.2.1, so newer versions do not recognize
-`gaussianSplatNode` in `.mb` scenes saved with v0.2.1 or earlier. **Before
-upgrading**, open each of those scenes with your current version and save it
-as `.ma`. `.ma` scenes refer to the node by type name and are not affected.
+`gaussianSplatNode` in `.mb` scenes saved with v0.2.1 or earlier. `.ma` scenes
+refer to the node by type name and are not affected, unless they reference an
+affected `.mb` file. **Before upgrading**:
+
+1. If you use Perseus, start Maya without it loaded. Its node ID conflicts
+   with v0.2.1 and earlier. You can load it again after upgrading.
+2. Open each affected `.mb` scene with your current version and save it as
+   `.ma`.
+3. In scenes that reference a converted file, point the reference to the new
+   `.ma`.
 
 ## Usage
 
