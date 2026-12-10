@@ -75,6 +75,13 @@ Output is placed in `build/Release/`:
 3. In Maya: **Windows → Settings/Preferences → Plug-in Manager**
    → load `GaussianSplatPlugin.mll`.
 
+### Upgrading from v0.2.1 or earlier
+
+The node ID changed after v0.2.1, so newer versions do not recognize
+`gaussianSplatNode` in `.mb` scenes saved with v0.2.1 or earlier. **Before
+upgrading**, open each of those scenes with your current version and save it
+as `.ma`. `.ma` scenes refer to the node by type name and are not affected.
+
 ## Usage
 
 ```python
