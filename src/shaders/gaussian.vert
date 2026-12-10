@@ -146,11 +146,28 @@ void main() {
     float focal_x = u_pm[0][0] * float(u_viewport[2]) * 0.5;
     float focal_y = u_pm[1][1] * float(u_viewport[3]) * 0.5;
 
-    mat3 J = mat3(
-        focal_x / dist, 0.0, -(focal_x * viewPos.x) / (dist * dist),
-        0.0, focal_y / dist, -(focal_y * viewPos.y) / (dist * dist),
-        0.0, 0.0, 0.0
-    );
+    // Jacobian of the pixel position w.r.t. view space (column-major).
+    // Maya's view space looks down -Z, so the depth column is positive here,
+    // unlike the +Z-forward form in the 3DGS paper.
+    mat3 J;
+    if (u_pm[3][3] != 0.0) {
+        // Orthographic: pixel size does not depend on depth
+        J = mat3(
+            focal_x, 0.0, 0.0,
+            0.0, focal_y, 0.0,
+            0.0, 0.0, 0.0
+        );
+    } else {
+        // Clamp the slope to 1.3x the frustum (as INRIA's rasterizer does), so
+        // off-screen splats near the camera do not smear across the view.
+        vec2 lim   = 1.3 / vec2(u_pm[0][0], u_pm[1][1]);
+        vec2 slope = clamp(viewPos.xy / dist, -lim, lim);
+        J = mat3(
+            focal_x / dist, 0.0, 0.0,
+            0.0, focal_y / dist, 0.0,
+            focal_x * slope.x / dist, focal_y * slope.y / dist, 0.0
+        );
+    }
 
     mat3 W     = mat3(u_wvm);
     mat3 T     = J * W;
