@@ -20,6 +20,13 @@ bool SplatData::load(const std::string& path, std::string& errorOut) {
         std::shared_ptr<tinyply::PlyData> ply_sh_rest;
 
         const std::vector<tinyply::PlyElement> elements = ply.get_elements();
+
+        // tinyply can crash or hang if a list count is not an integer, even in unused elements
+        for (const tinyply::PlyElement& e : elements)
+            for (const tinyply::PlyProperty& p : e.properties)
+                if (p.isList && (p.listType < tinyply::Type::INT8 || p.listType > tinyply::Type::UINT32))
+                    throw std::runtime_error("List property " + p.name + " has a non-integer count");
+
         auto vertex = std::find_if(elements.begin(), elements.end(),
             [](const tinyply::PlyElement& e) { return e.name == "vertex"; });
         if (vertex == elements.end()) { errorOut = "Not a PLY file with a vertex element"; return false; }
