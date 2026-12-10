@@ -9,7 +9,7 @@
 #include <limits>
 #include <algorithm>
 
-MTypeId GaussianNode::typeId(0x0013BE00);
+MTypeId GaussianNode::typeId(0x00143AC0);
 MString GaussianNode::typeName("gaussianSplatNode");
 MString GaussianNode::drawDBClassification("drawdb/geometry/locator/gaussianSplat");
 MString GaussianNode::drawRegistrantId("gaussianSplatDrawOverride");
