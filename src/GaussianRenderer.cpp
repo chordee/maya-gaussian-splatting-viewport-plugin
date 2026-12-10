@@ -56,7 +56,15 @@ void GaussianRenderer::uploadSplats(const SplatData& data) {
     loadedShDegree_     = (data.shDegree >= 1 && !data.sh_rest.empty()) ? data.shDegree : 0;
     restFloatsPerSplat_ = (loadedShDegree_ >= 1) ? data.restFloatsPerSplat : 0;
     sortDirty_          = true; // force re-sort after new data
-    if (splatCount_ == 0) return;
+    if (splatCount_ == 0) {
+        // Release the GPU memory of the previous splats
+        for (GLuint buf : { posBuf_, rotBuf_, sclBuf_, shBuf_, shRestBuf_, indexBuf_, keyBuf_ }) {
+            glBindBuffer(GL_SHADER_STORAGE_BUFFER, buf);
+            glBufferData(GL_SHADER_STORAGE_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+        }
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+        return;
+    }
 
     // Compute next power-of-2 for bitonic sort — the sort must operate on n entries
     // where n >= splatCount_, otherwise out-of-bounds writes corrupt GPU memory.
