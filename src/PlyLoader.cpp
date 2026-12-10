@@ -1,10 +1,12 @@
 #include "PlyLoader.h"
 #include "tinyply.h"
+#include <algorithm>
 #include <fstream>
 #include <cmath>
 #include <iostream>
 #include <maya/MGlobal.h>
 #include <cstring>
+#include <stdexcept>
 
 bool SplatData::load(const std::string& path, std::string& errorOut) {
     try {
@@ -17,32 +19,69 @@ bool SplatData::load(const std::string& path, std::string& errorOut) {
         std::shared_ptr<tinyply::PlyData> ply_pos, ply_rot, ply_scale, ply_opac, ply_sh_dc;
         std::shared_ptr<tinyply::PlyData> ply_sh_rest;
 
-        try { ply_pos = ply.request_properties_from_element("vertex", {"x", "y", "z"}); } catch (...) { errorOut = "Missing vertex x,y,z"; return false; }
-        try { ply_rot = ply.request_properties_from_element("vertex", {"rot_0", "rot_1", "rot_2", "rot_3"}); } catch (...) { errorOut = "Missing vertex rot_0..3"; return false; }
-        try { ply_scale = ply.request_properties_from_element("vertex", {"scale_0", "scale_1", "scale_2"}); } catch (...) { errorOut = "Missing vertex scale_0..2"; return false; }
-        try { ply_opac = ply.request_properties_from_element("vertex", {"opacity"}); } catch (...) { errorOut = "Missing vertex opacity"; return false; }
-        try { ply_sh_dc = ply.request_properties_from_element("vertex", {"f_dc_0", "f_dc_1", "f_dc_2"}); } catch (...) { errorOut = "Missing vertex f_dc_0..2"; return false; }
+        const std::vector<tinyply::PlyElement> elements = ply.get_elements();
+
+        // tinyply can crash or hang if a list count is not an integer, even in unused elements
+        for (const tinyply::PlyElement& e : elements)
+            for (const tinyply::PlyProperty& p : e.properties)
+                if (p.isList && (p.listType < tinyply::Type::INT8 || p.listType > tinyply::Type::UINT32))
+                    throw std::runtime_error("List property " + p.name + " has a non-integer count");
+
+        auto vertex = std::find_if(elements.begin(), elements.end(),
+            [](const tinyply::PlyElement& e) { return e.name == "vertex"; });
+        if (vertex == elements.end()) { errorOut = "Not a PLY file with a vertex element"; return false; }
+        const std::vector<tinyply::PlyProperty>& props = vertex->properties;
+
+        auto find = [&](const std::string& name) {
+            return std::find_if(props.begin(), props.end(),
+                [&](const tinyply::PlyProperty& p) { return p.name == name; });
+        };
+        auto has = [&](const std::string& name) { return find(name) != props.end(); };
+
+        // tinyply returns properties in file order and in their file type, but the
+        // code below assumes float32 in the requested order. Reject anything else.
+        auto request = [&](const std::vector<std::string>& names) {
+            auto next = props.begin();
+            for (const std::string& name : names) {
+                auto it = find(name);
+                if (it == props.end())
+                    throw std::runtime_error("Missing vertex property " + name);
+                if (it->isList || it->propertyType != tinyply::Type::FLOAT32)
+                    throw std::runtime_error("Vertex property " + name + " is not float32");
+                if (std::any_of(it + 1, props.end(), [&](const tinyply::PlyProperty& p) { return p.name == name; }))
+                    throw std::runtime_error("Vertex property " + name + " is duplicated");
+                if (it < next)
+                    throw std::runtime_error("Vertex property " + name + " is out of order");
+                next = it + 1;
+            }
+            return ply.request_properties_from_element("vertex", names);
+        };
+
+        ply_pos   = request({"x", "y", "z"});
+        ply_rot   = request({"rot_0", "rot_1", "rot_2", "rot_3"});
+        ply_scale = request({"scale_0", "scale_1", "scale_2"});
+        ply_sh_dc = request({"f_dc_0", "f_dc_1", "f_dc_2"});
+
+        // Some exporters store the final 0..1 opacity instead of its logit.
+        const bool linearOpacity = !has("opacity") && has("opacity_linear");
+        ply_opac = request({linearOpacity ? "opacity_linear" : "opacity"});
 
         // Probe for f_rest coefficients: try degree 3 (45), 2 (24), 1 (9) in order.
         // The 3DGS PLY format stores SH per channel: all R coefficients first, then G, then B.
         // Channel stride = 3 (deg1) | 3+5=8 (deg2) | 3+5+7=15 (deg3).
-        int restCount = 0;
-        {
-            auto try_rest = [&](int n) -> bool {
-                std::vector<std::string> names;
-                names.reserve(n);
-                for (int k = 0; k < n; ++k)
-                    names.push_back("f_rest_" + std::to_string(k));
-                try {
-                    ply_sh_rest = ply.request_properties_from_element("vertex", names);
-                    restCount = n;
-                    return true;
-                } catch (...) { return false; }
-            };
-            if (!try_rest(45)) if (!try_rest(24)) try_rest(9);
+        const int restCount = has("f_rest_44") ? 45 : has("f_rest_23") ? 24 : has("f_rest_8") ? 9 : 0;
+        if (restCount > 0) {
+            std::vector<std::string> names;
+            names.reserve(restCount);
+            for (int k = 0; k < restCount; ++k)
+                names.push_back("f_rest_" + std::to_string(k));
+            ply_sh_rest = request(names);
         }
 
         ply.read(file);
+
+        // tinyply does not report reads past the end of the file
+        if (file.fail()) { errorOut = "File is truncated or malformed"; return false; }
 
         if (!ply_pos || !ply_rot || !ply_scale || !ply_opac || !ply_sh_dc) {
             errorOut = "Failed to read required PLY elements.";
@@ -121,7 +160,8 @@ bool SplatData::load(const std::string& path, std::string& errorOut) {
             scales[i*4 + 0] = std::exp(S_ptr[i*3 + 0]);
             scales[i*4 + 1] = std::exp(S_ptr[i*3 + 1]);
             scales[i*4 + 2] = std::exp(S_ptr[i*3 + 2]);
-            scales[i*4 + 3] = 1.0f / (1.0f + std::exp(-O_ptr[i]));
+            scales[i*4 + 3] = linearOpacity ? std::min(std::max(O_ptr[i], 0.0f), 1.0f)
+                                            : 1.0f / (1.0f + std::exp(-O_ptr[i]));
 
             sh_dc[i*4 + 0] = DC_ptr[i*3 + 0];
             sh_dc[i*4 + 1] = DC_ptr[i*3 + 1];

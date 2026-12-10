@@ -38,12 +38,14 @@ MUserData* GaussianDrawOverride::prepareForDraw(
     MString path = fn.findPlug(GaussianNode::aFilePath, false).asString();
     bool reloaded = false;
     if (path != lastPath_ || gNode->dirty) {
+        // Mark as handled even if loading fails, so a bad file is not retried on every redraw.
+        lastPath_ = path;
+        gNode->dirty = false;
+        reloaded = true;
+        gNode->splatData = SplatData();
         std::string err;
-        if (gNode->splatData.load(path.asChar(), err)) {
-            lastPath_ = path;
-            gNode->dirty = false;
-            reloaded = true;
-        } else if (path.length() > 0) {
+        if (path.length() > 0 && !gNode->splatData.load(path.asChar(), err)) {
+            gNode->splatData = SplatData();
             MGlobal::displayError(MString("[GaussianSplat] Load failed: ") + err.c_str());
         }
     }

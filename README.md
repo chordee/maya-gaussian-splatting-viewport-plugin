@@ -7,7 +7,7 @@ in Autodesk Maya Viewport 2.0.
 
 ## Features
 
-- Load standard 3DGS `.ply` files (position, rotation, scale, opacity, SH coefficients)
+- Load standard 3DGS `.ply` files (position, rotation, scale, opacity or `opacity_linear`, SH coefficients)
 - View-dependent color via SH degrees 0–3 (auto-detected from PLY, runtime-capped via attribute)
 - EWA Splatting: full GPU projection of 3D covariance to 2D ellipses
 - GPU Bitonic Sort: depth sort skipped when camera is static (performance optimization)
