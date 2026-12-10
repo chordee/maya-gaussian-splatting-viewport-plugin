@@ -41,6 +41,8 @@ bool SplatData::load(const std::string& path, std::string& errorOut) {
                     throw std::runtime_error("Missing vertex property " + name);
                 if (it->isList || it->propertyType != tinyply::Type::FLOAT32)
                     throw std::runtime_error("Vertex property " + name + " is not float32");
+                if (std::any_of(it + 1, props.end(), [&](const tinyply::PlyProperty& p) { return p.name == name; }))
+                    throw std::runtime_error("Vertex property " + name + " is duplicated");
                 if (it < next)
                     throw std::runtime_error("Vertex property " + name + " is out of order");
                 next = it + 1;
