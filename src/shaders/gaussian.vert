@@ -205,5 +205,5 @@ void main() {
     gl_Position = clipCenter;
     v_uv        = quad;
     v_color     = vec4(color, 1.0);
-    v_opacity   = opac * u_opacityMult;
+    v_opacity   = min(opac * u_opacityMult, 1.0);
 }
