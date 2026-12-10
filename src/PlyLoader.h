@@ -20,5 +20,10 @@ struct SplatData {
 
     int splatCount = 0;
     int shDegree   = 0; // highest SH degree available (0, 1, 2, or 3)
+
+    // Bounding box of the splat centers; valid when splatCount > 0
+    float boundsMin[3] = {};
+    float boundsMax[3] = {};
+
     bool load(const std::string& path, std::string& errorOut);
 };

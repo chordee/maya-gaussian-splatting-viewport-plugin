@@ -6,8 +6,6 @@
 #include <maya/MBoundingBox.h>
 #include <maya/MDataHandle.h>
 #include <maya/MViewport2Renderer.h>
-#include <limits>
-#include <algorithm>
 
 MTypeId GaussianNode::typeId(0x00143AC0);
 MString GaussianNode::typeName("gaussianSplatNode");
@@ -90,18 +88,7 @@ MBoundingBox GaussianNode::boundingBox() const {
         return MBoundingBox(MPoint(-10, -10, -10), MPoint(10, 10, 10));
     }
 
-    constexpr float kMax = std::numeric_limits<float>::max();
-    float mn[3] = { kMax,  kMax,  kMax };
-    float mx[3] = {-kMax, -kMax, -kMax };
-    
-    for (int i = 0; i < splatData.splatCount; ++i) {
-        float x = splatData.positions[i*4 + 0];
-        float y = splatData.positions[i*4 + 1];
-        float z = splatData.positions[i*4 + 2];
-        
-        mn[0] = std::min(mn[0], x); mx[0] = std::max(mx[0], x);
-        mn[1] = std::min(mn[1], y); mx[1] = std::max(mx[1], y);
-        mn[2] = std::min(mn[2], z); mx[2] = std::max(mx[2], z);
-    }
+    const float* mn = splatData.boundsMin;
+    const float* mx = splatData.boundsMax;
     return MBoundingBox(MPoint(mn[0], mn[1], mn[2]), MPoint(mx[0], mx[1], mx[2]));
 }

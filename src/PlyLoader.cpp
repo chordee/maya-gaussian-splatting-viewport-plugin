@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <fstream>
 #include <cmath>
+#include <limits>
 #include <iostream>
 #include <maya/MGlobal.h>
 #include <cstring>
@@ -127,11 +128,19 @@ bool SplatData::load(const std::string& path, std::string& errorOut) {
                               ? reinterpret_cast<const float*>(ply_sh_rest->buffer.get())
                               : nullptr;
 
+        constexpr float kMax = std::numeric_limits<float>::max();
+        std::fill_n(boundsMin, 3,  kMax);
+        std::fill_n(boundsMax, 3, -kMax);
+
         for (size_t i = 0; i < N; ++i) {
             positions[i*4 + 0] = P_ptr[i*3 + 0];
             positions[i*4 + 1] = P_ptr[i*3 + 1];
             positions[i*4 + 2] = P_ptr[i*3 + 2];
             positions[i*4 + 3] = 1.0f;
+            for (int k = 0; k < 3; ++k) {
+                boundsMin[k] = std::min(boundsMin[k], P_ptr[i*3 + k]);
+                boundsMax[k] = std::max(boundsMax[k], P_ptr[i*3 + k]);
+            }
 
             // Normalize the quaternion — some training pipelines emit slightly
             // non-unit quaternions, which the vertex shader would otherwise turn
