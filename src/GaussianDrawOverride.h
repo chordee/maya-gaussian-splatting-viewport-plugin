@@ -17,7 +17,6 @@ public:
     float   mvp[16];
     float   mv[16];
     float   proj[16];
-    float   camPos[3];
     int     viewport[4];
     float   splatScale;
     float   opacityMult;

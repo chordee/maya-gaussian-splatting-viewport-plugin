@@ -4,7 +4,6 @@
 #include <maya/MFnDependencyNode.h>
 #include <maya/MDrawContext.h>
 #include <maya/MGlobal.h>
-#include <maya/MMatrix.h>
 #include <maya/MPoint.h>
 #include <algorithm>
 
@@ -65,13 +64,6 @@ MUserData* GaussianDrawOverride::prepareForDraw(
     data->sRGBToLinear = fn.findPlug(GaussianNode::aSRGBToLinear, false).asBool();
     data->gamma        = fn.findPlug(GaussianNode::aGamma,        false).asFloat();
 
-    // M2: compute camera world position here (one inverse per frame, not per draw call).
-    MMatrix wvm  = ctx.getMatrix(MHWRender::MFrameContext::kWorldViewMtx);
-    MMatrix iwvm = wvm.inverse();
-    data->camPos[0] = (float)iwvm[3][0];
-    data->camPos[1] = (float)iwvm[3][1];
-    data->camPos[2] = (float)iwvm[3][2];
-
     return data;
 }
 
@@ -102,7 +94,6 @@ void GaussianDrawOverride::draw(const MHWRender::MDrawContext& ctx, const MUserD
         gData->splatScale,
         gData->opacityMult,
         gData->shDegree,
-        gData->camPos,
         gData->sRGBToLinear,
         gData->gamma
     );

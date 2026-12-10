@@ -26,7 +26,6 @@ public:
               float        splatScale,
               float        opacityMult,
               int          shDegree,
-              const float  camPos[3],
               bool         sRGBToLinear,
               float        gamma);
 

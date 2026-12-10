@@ -21,7 +21,7 @@ uniform int   u_shDegree;            // 0 = DC only, up to 3 = full view-depende
 uniform int   u_restFloatsPerSplat;  // stride into sh_rest (9, 24, or 45)
 uniform int   u_sRGBToLinear;        // non-zero → apply pow(color, 2.2) after clamp
 uniform float u_gamma;               // always-on display gamma: pow(color, 1/gamma). 1.0 = no-op, >1 brightens
-uniform vec3  u_camPos;              // camera position in world space
+uniform vec3  u_camPos;              // camera position in object space
 
 out vec2  v_uv;
 out vec4  v_color;
@@ -74,8 +74,8 @@ void main() {
     vec3 color = C0 * dc;
 
     if (u_shDegree >= 1) {
-        // View direction in world space (splat → camera)
-        vec3 dir = normalize(u_camPos - pos);
+        // View direction in object space (camera → splat, as in INRIA 3DGS)
+        vec3 dir = normalize(pos - u_camPos);
         float dx = dir.x, dy = dir.y, dz = dir.z;
         uint base = splatIdx * uint(u_restFloatsPerSplat);
 

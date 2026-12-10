@@ -152,7 +152,7 @@ void GaussianRenderer::sort(const MMatrix& wvm) {
     }
 }
 
-void GaussianRenderer::draw(const MHWRender::MDrawContext& ctx, float splatScale, float opacityMult, int shDegree, const float camPos[3], bool sRGBToLinear, float gamma) {
+void GaussianRenderer::draw(const MHWRender::MDrawContext& ctx, float splatScale, float opacityMult, int shDegree, bool sRGBToLinear, float gamma) {
     static std::once_flag glewOnce;
     std::call_once(glewOnce, []() {
         glewExperimental = GL_TRUE;
@@ -193,6 +193,11 @@ void GaussianRenderer::draw(const MHWRender::MDrawContext& ctx, float splatScale
 
     sort(wvm);
 
+    // Object-space camera position. Must be computed here: the MFrameContext in
+    // prepareForDraw cannot supply matrices that depend on the object transform.
+    MMatrix iwvm = wvm.inverse();
+    float camPos[3] = { (float)iwvm[3][0], (float)iwvm[3][1], (float)iwvm[3][2] };
+
     float f_wvm[16], f_pm[16];
     for(int i=0; i<4; ++i) for(int j=0; j<4; ++j) {
         f_wvm[i*4+j] = (float)wvm[i][j];
@@ -218,7 +223,7 @@ void GaussianRenderer::draw(const MHWRender::MDrawContext& ctx, float splatScale
     glUniform1i(       drawUniforms_.restFloatsPerSplat, restFloatsPerSplat_);
     glUniform1i(       drawUniforms_.sRGBToLinear,       sRGBToLinear ? 1 : 0);
     glUniform1f(       drawUniforms_.gamma,              gamma);
-    glUniform3fv(      drawUniforms_.camPos,             1, camPos); // M2: precomputed in prepareForDraw
+    glUniform3fv(      drawUniforms_.camPos,             1, camPos);
 
     glBindVertexArray(vao_);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, posBuf_);
